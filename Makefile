@@ -6,6 +6,9 @@ run:
 demo:
 	python3 -m agent_astral demo
 
+game:
+	python3 -m agent_astral game --mock
+
 test:
 	python3 -m unittest discover -s tests -v
 

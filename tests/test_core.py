@@ -15,8 +15,25 @@ from agent_astral.llm import ModelResponse, ToolCall
 from agent_astral.demo import DEMO_TASK
 from agent_astral.mock import DemoModel
 from agent_astral.orchestrator import run_orchestrator
+from agent_astral.scenarios import GAME_DIR, agents_from_payload, run_motorcycle_game
 from agent_astral.tools import ToolRegistry
 from agent_astral.web import Handler
+
+
+class RecordingClient:
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def complete(self, messages, tools, system="", agent_key=""):
+        del tools
+        self.calls.append(
+            {
+                "agent": agent_key,
+                "system": system,
+                "user": messages[-1]["content"] if messages else "",
+            }
+        )
+        return ModelResponse(text=f"report from {agent_key}")
 
 
 class ScriptedClient:
@@ -138,9 +155,8 @@ class WebApiTests(unittest.TestCase):
             port = server.server_address[1]
             body = json.dumps(
                 {
-                    "task": "Read the workspace and return a one-line summary.",
+                    "preset": "log_index",
                     "workspace": str(Path(__file__).resolve().parents[1] / "examples" / "data"),
-                    "model": "test-model",
                     "mock": True,
                 }
             ).encode("utf-8")
@@ -158,6 +174,92 @@ class WebApiTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class CrewConfigurationTests(unittest.TestCase):
+    def test_leader_runs_first_and_skills_reach_the_prompt(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            agents = [
+                AgentSpec(
+                    key="b",
+                    name="Beta",
+                    role="Worker",
+                    system="You are Beta.",
+                    task="beta task",
+                    skills=("javascript",),
+                    model="model-b",
+                ),
+                AgentSpec(
+                    key="a",
+                    name="Alpha",
+                    role="Lead",
+                    system="You are Alpha.",
+                    task="alpha task",
+                    skills=("game-design",),
+                    model="model-a",
+                ),
+            ]
+            client = RecordingClient()
+            result = run_orchestrator(
+                "the mission",
+                root,
+                Settings(workspace=root, use_mock=True),
+                client,
+                agents=agents,
+                leader_key="b",
+            )
+
+            self.assertEqual([agent.key for agent in result.agents], ["b", "a"])
+            self.assertEqual(result.leader_key, "b")
+            self.assertTrue(result.agents[0].is_leader)
+            self.assertFalse(result.agents[1].is_leader)
+            self.assertIn("JavaScript", client.calls[0]["system"])
+            self.assertIn("beta task", client.calls[0]["user"])
+            self.assertIn("Game design", client.calls[1]["system"])
+            self.assertIn("alpha task", client.calls[1]["user"])
+
+
+class PayloadTests(unittest.TestCase):
+    def test_agents_from_payload_accepts_skills(self) -> None:
+        agents = agents_from_payload(
+            [{"key": "x", "name": "X", "task": "do it", "skills": ["javascript"]}]
+        )
+        self.assertEqual(agents[0].key, "x")
+        self.assertEqual(agents[0].skills, ("javascript",))
+
+    def test_agents_from_payload_rejects_unknown_skill(self) -> None:
+        with self.assertRaises(ValueError):
+            agents_from_payload([{"key": "x", "skills": ["not-a-skill"]}])
+
+
+class GamePresetTests(unittest.TestCase):
+    def test_game_preset_writes_and_verifies_artifacts(self) -> None:
+        settings = Settings(use_mock=True)
+        result = run_motorcycle_game(settings)
+
+        self.assertEqual(result.leader_key, "lead")
+        self.assertEqual(
+            [agent.key for agent in result.agents],
+            ["lead", "developer", "artist", "qa"],
+        )
+        self.assertIn("Automated verification", result.final_answer)
+        self.assertNotIn("FAIL —", result.final_answer)
+        self.assertTrue((GAME_DIR / "index.html").exists())
+        self.assertTrue((GAME_DIR / "game.js").exists())
+        self.assertTrue((GAME_DIR / "qa-report.md").exists())
+        self.assertIn("requestAnimationFrame", (GAME_DIR / "game.js").read_text(encoding="utf-8"))
+
+    def test_stream_final_event_includes_verification(self) -> None:
+        events: list[dict] = []
+        result = run_motorcycle_game(Settings(use_mock=True), sink=events.append)
+        completed = [event for event in events if event["type"] == "run.completed"][-1]
+
+        self.assertIn("Automated verification", completed["final_answer"])
+        self.assertIn("PASS —", completed["final_answer"])
+        self.assertEqual(result.final_answer, completed["final_answer"])
 
 
 if __name__ == "__main__":

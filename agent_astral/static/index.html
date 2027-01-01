@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Agent-Astral — live agent board</title>
+    <title>Agent-Astral — crew &amp; agent board</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -12,12 +12,13 @@
         <span class="mark" aria-hidden="true">✦</span>
         <div>
           <h1>Agent-Astral</h1>
-          <p>Transparent multi-agent orchestration for Claude</p>
+          <p>Configure a crew, then watch every agent work.</p>
         </div>
       </div>
       <div class="badges">
         <span id="modeBadge" class="badge">checking…</span>
-        <span id="modelBadge" class="badge ghost">…</span>
+        <span class="badge ghost">per-agent models</span>
+        <a class="game-link" href="/game/" target="_blank" rel="noreferrer">Play game ↗</a>
       </div>
     </header>
 
@@ -25,36 +26,50 @@
       <section class="panel config">
         <div class="panel-head">
           <h2>Run</h2>
-          <span class="hint">Workspace-sandboxed tools • local demo</span>
+          <span class="hint">Preset + mission + leader</span>
         </div>
-
-        <label for="task">Task</label>
-        <textarea
-          id="task"
-          spellcheck="false"
-         >Size a replicated log index for a 40,000 events/s pipeline and propose a storage layout that keeps 7-day range queries under 250 ms p95.</textarea>
 
         <div class="row">
-          <label class="model-field" for="model">
-            Model
-            <input id="model" value="claude-sonnet-4-5" autocomplete="off" />
+          <label class="field">
+            Preset
+            <select id="preset"></select>
           </label>
-          <button id="run" class="primary" type="button">Run agents</button>
-          <span id="status" class="status">Idle</span>
+          <label class="field">
+            Mode
+            <select id="mode">
+              <option value="mock">Mock (offline)</option>
+              <option value="live">Live Claude</option>
+            </select>
+          </label>
         </div>
 
-        <div class="tools-head">
-          <span>Tools</span>
-          <span class="hint">Read-only by default • no shell access</span>
+        <label for="mission">Mission</label>
+        <textarea id="mission" rows="3" spellcheck="false"></textarea>
+
+        <div class="row">
+          <label class="field grow">
+            Leader
+            <select id="leader"></select>
+          </label>
+          <button id="run" class="primary" type="button">Run crew</button>
+          <button id="reset" class="ghost-button" type="button" title="Restore the preset and clear local edits">Reset crew</button>
+          <span id="status" class="status">Idle</span>
         </div>
-        <div id="toolList" class="tool-list"></div>
+      </section>
+
+      <section class="panel crew-panel">
+        <div class="panel-head">
+          <h2>Crew</h2>
+          <span class="hint">Each agent: model, instructions, task, and skills</span>
+        </div>
+        <div id="crew" class="crew-grid"></div>
       </section>
 
       <section class="board">
         <div class="panel">
           <div class="panel-head">
             <h2>Active agents</h2>
-            <span class="hint" id="agentCount">0/4 done</span>
+            <span class="hint" id="agentCount">0/0 idle</span>
           </div>
           <div id="agentBoard" class="agent-board"></div>
         </div>
@@ -73,15 +88,18 @@
           <h2>Result</h2>
           <span class="hint" id="runMeta"></span>
         </div>
+        <div class="result-actions">
+          <a href="/game/" target="_blank" rel="noreferrer">Open playable game ↗</a>
+        </div>
         <div id="result" class="result-body">
-          <p class="muted">Start a run to see the final answer.</p>
+          <p class="muted">Load a preset and run the crew to see the result.</p>
         </div>
       </section>
     </main>
 
     <footer>
       <span>Agent-Astral</span>
-      <span>Claude skills • reproducible demo • no build step</span>
+      <span>Per-agent instructions • leader routing • skills • saved locally in this browser • reproducible mock</span>
     </footer>
 
     <script src="/app.js"></script>

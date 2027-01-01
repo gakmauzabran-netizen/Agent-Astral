@@ -73,6 +73,28 @@ will be slower and non-deterministic.
 The full text, including all 24 events, is in
 `examples/output/demo-run.json`.
 
+## Crew UI and motorcycle game verification
+
+Verified in the browser with Mock mode against the local preview server:
+
+| Check | Result |
+| --- | --- |
+| Custom Engineer task/instructions saved after edit | Yes |
+| Engineer set as leader, then page reload | Leader `developer`, task/instructions and QA model persisted |
+| Edited crew run | 4 agents, leader `developer`, 4/4 done, 0 tool calls (mock text agents) |
+| Streamed final answer | Included `Automated verification`; 7 PASS, 0 FAIL |
+| Reset crew | Restored leader `lead`, mock mode, default mission/crew |
+| Default preset run | 4/4 done, 7 PASS, 0 FAIL |
+| `/game/` smoke | Start/restart reached `playing`; capture showed score 72. A longer run reached 112 and ended on a collision, then restart worked |
+| Game artifacts | `game.js`, `style.css`, `design.md`, `qa-report.md`; `node --check` passes |
+
+The UI screenshots are [`preview-full.png`](preview-full.png) (stitched top/board/result
+sections) and [`motorcycle-game.png`](motorcycle-game.png) (playable frame).
+
+The mock is deterministic and the motorcycle mock reuses the bundled game source
+as the Engineer/Artist artifact source, so this proves orchestration, configuration,
+and artifact flow — not live model authorship or game difficulty tuning.
+
 ## Reproduce
 
 ```bash

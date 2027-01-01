@@ -33,6 +33,29 @@ class LLMError(RuntimeError):
     """The model provider returned an error."""
 
 
+class RouterClient:
+    """Route each agent to its own model/client while keeping one interface."""
+
+    def __init__(self, clients: dict[str, object], default: object):
+        self.clients = clients
+        self.default = default
+
+    def complete(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        tools: Sequence[Mapping[str, Any]],
+        system: str = "",
+        agent_key: str = "",
+    ) -> ModelResponse:
+        client = self.clients.get(agent_key, self.default)
+        return client.complete(  # type: ignore[attr-defined]
+            messages,
+            tools,
+            system=system,
+            agent_key=agent_key,
+        )
+
+
 class AnthropicClient:
     """Minimal Anthropic Messages API client."""
 

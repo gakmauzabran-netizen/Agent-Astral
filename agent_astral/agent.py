@@ -20,6 +20,11 @@ class AgentResult:
     tool_calls: int
     final_text: str
     elapsed_s: float
+    model: str = ""
+    skills: tuple[str, ...] = ()
+    task: str = ""
+    instructions: str = ""
+    is_leader: bool = False
 
 
 Sink = Callable[[dict], None]
@@ -33,14 +38,16 @@ def run_agent(
     client: object,
     settings: Settings,
     sink: Sink,
+    is_leader: bool = False,
 ) -> AgentResult:
     """Run one agent and emit lifecycle/tool events to *sink*."""
 
+    system = spec.system_prompt()
     user_content = f"Task:\n{task}"
     if context:
         user_content += f"\n\nPrevious agent reports:\n{context}"
     messages: list[dict] = [
-        {"role": "system", "content": spec.system},
+        {"role": "system", "content": system},
         {"role": "user", "content": user_content},
     ]
 
@@ -49,8 +56,12 @@ def run_agent(
             "type": "agent.started",
             "agent": spec.key,
             "name": spec.name,
-            "model": settings.model,
+            "model": spec.model or settings.model,
             "max_steps": spec.max_steps,
+            "task": spec.task,
+            "instructions": spec.instructions,
+            "skills": list(spec.skills),
+            "is_leader": is_leader,
         }
     )
 
@@ -64,7 +75,7 @@ def run_agent(
         response = client.complete(  # type: ignore[attr-defined]
             messages,
             registry.specs(),
-            system=spec.system,
+            system=system,
             agent_key=spec.key,
         )
         if response.text:
@@ -130,6 +141,10 @@ def run_agent(
             "name": spec.name,
             "steps": steps,
             "tool_calls": calls,
+            "model": spec.model or settings.model,
+            "skills": list(spec.skills),
+            "instructions": spec.instructions,
+            "is_leader": is_leader,
         }
     )
     return AgentResult(
@@ -139,4 +154,9 @@ def run_agent(
         tool_calls=calls,
         final_text=final_text,
         elapsed_s=round(time.perf_counter() - started, 3),
+        model=spec.model or settings.model,
+        skills=spec.skills,
+        task=spec.task,
+        instructions=spec.instructions,
+        is_leader=is_leader,
     )

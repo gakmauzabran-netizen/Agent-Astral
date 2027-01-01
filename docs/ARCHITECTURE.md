@@ -33,8 +33,10 @@ from user task to final answer inspectable rather than hidden behind a framework
 ### `agent_astral/orchestrator.py`
 
 Owns the run lifecycle: creates a run ID, emits `run.started`, builds a tool
-registry for the workspace, iterates over the four agent specs, passes prior
-reports as context, and emits `run.completed`. It returns an
+registry for the workspace, runs the leader first followed by the other agents,
+passes prior reports as context, and emits `run.completed`. An optional
+`finalize` hook runs before the completed event so artifact verification can
+update the final answer that the SSE client receives. It returns an
 `OrchestratorResult` with agents, events, timing, model, and mock flag.
 
 ### `agent_astral/agent.py`
@@ -51,7 +53,9 @@ Implements one agent's loop:
 
 The loop is model-agnostic: any object with `complete(messages, tools, system,
 agent_key)` works. The Anthropic adapter and `DemoModel` both satisfy that
-shape.
+shape. `AgentResult` carries the agent's task/instructions, model, skills, and
+leader flag, and the `agent.started` / `agent.completed` events expose the same
+metadata so the UI can show what was configured.
 
 ### `agent_astral/tools.py`
 
@@ -98,6 +102,14 @@ The demo model is intentionally not a language model. It exercises the real
 tool loop so the UI and tests can run without an API key. Its final answer
 extracts the calculated TB/PB values from the message history, which keeps the
 example grounded in the tool outputs.
+
+### `agent_astral/scenarios.py`, `skills.py`, and `mock_game.py`
+
+`scenarios.py` defines the presets, validates agent payloads/skills, writes the
+motorcycle artifacts, and runs the built-in verification. `skills.py` is the
+named skill registry injected into agent system prompts. `mock_game.py` is the
+deterministic four-agent motorcycle model used by the game preset; the mock is
+limited to bundled presets rather than answering arbitrary tasks.
 
 ## Data flow
 

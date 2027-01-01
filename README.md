@@ -20,6 +20,8 @@ model so you can inspect the architecture without spending API credits.
 | Benefit | What you get | Why it matters |
 | --- | --- | --- |
 | **Visible orchestration** | Four agent cards with status, step counts, tool use, and a live event stream | You can see who is active, what they called, and where a run stalls — instead of guessing from one final answer |
+| **Crew control** | Choose a leader, then give every agent its own model, instructions, task, and skills | The leader runs first; the rest execute with the leader's report as context. Skills are injected into each prompt |
+| **Motorcycle game preset** | A four-agent build produces `game.js`, `style.css`, `design.md`, and a QA report | You can go from configuration to a playable artifact and inspect the verification trail |
 | **Transparent tool loop** | Model → tool call → tool result → model, with every event recorded | Tool use is debuggable; failures and path errors stay visible to the agent and the operator |
 | **Safe by default** | Tools are confined to one workspace; path traversal is blocked; no shell or network tools in the demo | A demo agent cannot accidentally read `/etc/passwd` or run a command just because a prompt asks it to |
 | **Claude Code skills** | Project-local skills under `.claude/skills/` for tool authoring, debugging, and release docs | Workflow knowledge is versioned with the code instead of living only in someone's head |
@@ -36,6 +38,9 @@ cd Agent-Astral
 
 # Offline demo: four agents, five tool calls, full final answer
 python3 -m agent_astral demo
+
+# Build the motorcycle game with a director, engineer, art director, and QA
+python3 -m agent_astral game
 
 # Live preview UI at http://127.0.0.1:8000
 python3 -m agent_astral serve --open
@@ -66,24 +71,60 @@ Emit the complete run as JSON (events, agents, final answer, timing):
 python3 -m agent_astral demo --json > run.json
 ```
 
-## Preview UI
+## Preview UI and crew control
 
 The UI is a single page served by the standard library; there is no frontend
 build step. It shows:
 
-- **Run panel** — task, model, and the registered tool list with risk labels.
-- **Active agents** — a four-card board. Cards move through `idle`, `running`,
-  and `done`, showing the current tool call and the number of steps/tools used.
-- **Event stream** — live `tool.call` / `tool.result` pairs, agent lifecycle
-  events, and a final run summary. Newest events are shown first.
-- **Result** — the reviewer's final answer rendered from the run.
+- **Run** — choose a preset (`Log index` or `Motorcycle game`), switch between
+  Mock and Live Claude, edit the mission, and choose the leader.
+- **Crew** — four editable agent cards. Each card has name/role, model, task,
+  instructions, and skill checkboxes. The leader radio (and the Leader select)
+  determines who runs first. The leader's report is included as context for the
+  other agents. Edits are saved in this browser's `localStorage`; **Reset crew**
+  restores the current preset and clears local edits.
+- **Active agents** — a live board. Cards show the leader badge, model, skills,
+  current action, the active task/instructions, step/tool counts, and tools
+  used. Cards move through `idle`, `running`, and `done`.
+- **Event stream** — live agent/tool events, including prompts' skills and
+  leader status. Newest events are shown first.
+- **Result** — the final answer rendered from the run, with a link to the
+  playable motorcycle game.
 
-The stream uses Server-Sent Events (`GET /api/stream`). The same run can be
-requested as JSON with `POST /api/run`, which is used by the test suite.
+The UI sends a JSON payload to `POST /api/stream` and parses the SSE response.
+`POST /api/run` returns the same run as JSON and is used by tests.
 
-The included screenshot was captured from the mock run. It shows the board at
-`4/4 done` and the event stream with the researcher's file reads and the
-engineer's two calculations.
+Two bundled presets demonstrate the model:
+
+- **Log index** — Planner (leader), Researcher, Engineer, Reviewer. The
+  researcher reads the workspace, the engineer calculates `2.7648 TB/day` and
+  `1.493 PB`, and the reviewer produces the final recommendation.
+- **Motorcycle game** — Game Director (leader), Engineer, Art Director, QA
+  Engineer. The engineer produces `game.js`, the art director produces
+  `style.css`, the director writes the design brief, and QA appends automated
+  verification to `qa-report.md`. The result page links to `/game/` for the
+  playable slice.
+
+Screenshots: [`docs/preview-full.png`](docs/preview-full.png) for the crew UI and
+[`docs/motorcycle-game.png`](docs/motorcycle-game.png) for the game.
+
+### Try the crew controls
+
+1. Run `python3 -m agent_astral serve --open`.
+2. Choose **Motorcycle game (4 agents)** and press **Run crew**.
+3. Open **Open playable game** to play the generated slice.
+4. Change the leader to **Engineer** and run again; the engineer should be the
+   first agent in the event stream and the leader badge.
+5. Toggle a skill off in a card and run; the next prompt should no longer include
+   that skill's block. (Mock runs are deterministic for the bundled preset, so
+   this is easiest to verify in the event/prompt trail or with live mode.)
+6. Press **Reset crew**; it should restore the preset leader, mission, mock mode,
+   and default crew while keeping the page usable.
+
+The mock mode is intentionally deterministic for the bundled presets. It uses
+the bundled motorcycle source as the artifact source for the Engineer/Artist so
+the game is always playable and testable; live mode sends the same instructions
+and skills to the selected models and lets them author the files.
 
 ## How it works
 
@@ -116,9 +157,24 @@ Orchestrator ----------------> builds a fresh workspace tool registry
    limit is reached.
 5. Return an `AgentResult` with step/tool counts and elapsed time.
 
-`run_orchestrator` runs the four agents in order, passing prior reports as
-context. The reviewer receives the planner, researcher, and engineer output so
-the final answer is grounded in the run rather than invented.
+`run_orchestrator` can run the default four-agent board or a custom crew.
+When `agents` and `leader_key` are supplied, the leader runs first, followed by
+the other agents in their supplied order. Each agent receives the mission plus
+its own task, and prior reports are appended as context. The final answer comes
+from the last agent in execution order.
+
+### Crew, leader, and skills
+
+`AgentSpec` now carries `model`, `instructions`, `task`, and `skills` in addition
+to the role/system prompt. The UI sends these fields per agent; the API validates
+the keys and rejects unknown skill IDs. `run_orchestrator` reorders the crew so
+the leader is first and passes `is_leader` through events/results.
+
+Skills live in `agent_astral/skills.py` and are injected into the agent's system
+prompt as named instructions. The motorcycle preset uses `game-design`,
+`javascript`/`canvas-game`, `art-direction`/`ui-craft`, and
+`qa-playtest`/`code-review`. In live mode, `RouterClient` routes each agent to
+its own model while keeping the single loop/tool interface.
 
 ### Tools
 
@@ -150,13 +206,14 @@ or serialize it.
 
 ## Claude Code skills
 
-The repo includes three project-local skills for Claude Code-style agents:
+The repo includes four project-local skills for Claude Code-style agents:
 
 | Skill | Path | Use it for |
 | --- | --- | --- |
 | `tool-authoring` | `.claude/skills/tool-authoring/SKILL.md` | Add a typed, workspace-scoped tool, register it, test it, and verify it in the UI |
 | `agent-debugging` | `.claude/skills/agent-debugging/SKILL.md` | Inspect `--json` events, diagnose loops/max-step/missing-key failures, and change one variable at a time |
 | `release-docs` | `.claude/skills/release-docs/SKILL.md` | Run tests, refresh demo output, check docs against reality, and avoid unverified claims |
+| `crew-setup` | `.claude/skills/crew-setup/SKILL.md` | Configure the leader, per-agent models/tasks/instructions/skills, run the preset, and verify the game/artifacts |
 
 Each skill is a folder containing `SKILL.md` with `name` and `description`
 frontmatter. Claude Code can load them as project skills; the files are also
@@ -171,15 +228,16 @@ deterministic and free. To use the Anthropic Messages API:
 
 ```bash
 export ANTHROPIC_API_KEY="your-key"
-python3 -m agent_astral demo --live
+python3 -m agent_astral game --live
 ```
 
-Override the model with `--model` or `ASTRA_MODEL`. The default is
-`claude-sonnet-4-5`; the API adapter sends a system prompt, tool schemas, and
-tool results using the standard Messages API shape. Live runs may incur provider
-costs and depend on your account/region. The adapter is implemented, but the
-verified demo in this repository uses the mock; no live API key was available in
-the build environment.
+Override the model with `--model` or `ASTRA_MODEL`, or edit each crew card's
+model in the UI. The default is `claude-sonnet-4-5`; the API adapter sends a
+system prompt, tool schemas, and tool results using the standard Messages API
+shape. `RouterClient` routes each agent to its selected model. Live runs may
+incur provider costs and depend on your account/region. The adapter is
+implemented, but the verified runs in this repository use mock; no live API key
+was available in the build environment.
 
 For CI or offline use, prefer `--mock` (the default when no key is present) or
 set `ASTRA_MOCK=1`. Set `ASTRA_LIVE=1` to force live mode.
@@ -190,24 +248,29 @@ set `ASTRA_MOCK=1`. Set `ASTRA_LIVE=1` to force live mode.
 Agent-Astral/
 ├── agent_astral/
 │   ├── agent.py          single-agent loop and event emission
-│   ├── agents.py         planner/researcher/engineer/reviewer specs
+│   ├── agents.py         AgentSpec + default crew
 │   ├── config.py         settings and mock/live resolution
-│   ├── demo.py            demo task and client factory
-│   ├── llm.py             Anthropic Messages API client + response types
-│   ├── mock.py            deterministic scripted model
-│   ├── orchestrator.py    four-agent board and run result
-│   ├── tools.py           workspace-scoped tool registry
-│   ├── web.py             stdlib HTTP/SSE preview server
+│   ├── demo.py           demo task and client factory
+│   ├── llm.py            Anthropic client, router, response types
+│   ├── mock.py           deterministic log-index model
+│   ├── mock_game.py      deterministic motorcycle-game model
+│   ├── orchestrator.py   crew order, leader routing, run result
+│   ├── scenarios.py      presets, payload validation, game artifacts
+│   ├── skills.py         named agent skills
+│   ├── tools.py          workspace-scoped tool registry
+│   ├── web.py            stdlib HTTP/SSE preview server
 │   └── static/           HTML/CSS/JS preview UI
-├── .claude/skills/        project-local Claude Code skills
+├── .claude/skills/       project-local Claude Code skills
 ├── examples/
 │   ├── data/              requirements and layout notes used by the demo
-│   └── output/demo-run.json  captured mock run artifact
-├── tests/                 unit, loop, orchestrator, and API tests
+│   ├── motorcycle-game/   playable game + design/QA artifacts
+│   └── output/demo-run.json captured mock log-index run artifact
+├── tests/                 unit, loop, crew, game, and API tests
 ├── docs/
 │   ├── ARCHITECTURE.md    design and extension notes
-│   ├── RESULTS.md         measured demo output and reproduction steps
-│   └── preview-full.png   desktop preview screenshot
+│   ├── RESULTS.md         measured runs and reproduction steps
+│   ├── preview-full.png   crew UI screenshot
+│   └── motorcycle-game.png  playable game screenshot
 ├── Makefile
 ├── pyproject.toml
 └── README.md
@@ -220,19 +283,28 @@ python3 -m unittest discover -s tests -v
 ```
 
 The suite covers tool path escaping, calculator safety, the single-agent loop,
-the four-agent board, the demo numbers, and the HTTP run API. All 8 tests pass
-in the verified run.
+the default board, leader-first ordering with skill injection, the motorcycle
+preset artifacts/verification and streamed verification event, and the HTTP run
+API. All 13 tests pass in the verified run.
 
-See [`docs/RESULTS.md`](docs/RESULTS.md) for the captured mock run: four agents,
-five tool calls, 24 events, and the final `2.7648 TB/day` / `1.493 PB` figures.
-Mock wall-clock time is loop overhead only — it is not model latency or a
-throughput benchmark.
+See [`docs/RESULTS.md`](docs/RESULTS.md) for the captured log-index run (four
+agents, five tool calls, 24 events, `2.7648 TB/day` / `1.493 PB`) and the
+motorcycle game run (four agents, playable artifacts, all static checks PASS,
+browser smoke test with an advancing score). The UI flow was also verified in
+browser: a custom Engineer task/instructions and Engineer-as-leader survived a
+reload, produced 4/4 done and 7 PASS / 0 FAIL, and Reset restored the default
+leader. Mock wall-clock time is loop overhead only — it is not model latency or
+a throughput benchmark.
 
 ## Limits and honest notes
 
-- The default model is a scripted demo specialized for the bundled log-index
-  task, not a general language model. It proves the orchestration and UI, not
-  model reasoning quality. Use live mode for arbitrary custom tasks.
+- The default models are scripted presets, not general language models. They
+  prove orchestration, configuration, and artifact flow, not model reasoning
+  quality. The motorcycle mock reuses the bundled game source as the
+  Engineer/Artist artifact source so the playable slice is deterministic; live
+  mode sends the same instructions/skills to the selected models.
+- Mock mode supports the bundled presets. Custom crews require live mode (or a
+  custom model client).
 - The built-in tools are read/compute only. There is no shell, filesystem write,
   network, or arbitrary-code tool in the demo.
 - The preview server is intended for localhost. It has no authentication; do not

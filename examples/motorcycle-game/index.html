@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Motorcycle Run — Agent-Astral</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hero">
+        <p class="kicker">Agent-Astral · 4-agent build</p>
+        <h1>Motorcycle Run</h1>
+        <p class="lede">
+          A tiny endless motorcycle runner. Steer around traffic, grab coins, and
+          keep the speed alive.
+        </p>
+      </header>
+
+      <div class="game-frame">
+        <div class="hud">
+          <span>Score <strong id="score">0</strong></span>
+          <span>Best <strong id="best">0</strong></span>
+          <span>Speed <strong id="speed">1.0x</strong></span>
+        </div>
+        <canvas id="game" width="960" height="540" aria-label="Motorcycle racing game"></canvas>
+
+        <div id="start-screen" class="overlay">
+          <div class="panel">
+            <p class="kicker">Ready?</p>
+            <h2>Jump into the road</h2>
+            <p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>, or drag/tap the road.</p>
+            <button id="start-btn" class="primary" type="button">Play</button>
+          </div>
+        </div>
+
+        <div id="game-over-screen" class="overlay hidden">
+          <div class="panel">
+            <p class="kicker">Road end</p>
+            <h2>Game over</h2>
+            <p>Score: <strong id="final-score">0</strong></p>
+            <button id="restart-btn" class="primary" type="button">Run it back</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="foot">
+        <span>Built by a four-agent crew: Director, Engineer, Art Director, QA.</span>
+        <span>Best score is stored locally in your browser.</span>
+      </footer>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
