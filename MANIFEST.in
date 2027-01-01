@@ -1,0 +1,8 @@
+include LICENSE
+include README.md
+recursive-include docs *.md *.png
+recursive-include examples *
+recursive-include tests *.py
+recursive-include .claude *.md
+recursive-include agent_astral/static *
+global-exclude __pycache__ *.py[cod]

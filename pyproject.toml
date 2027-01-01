@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-astral"
+version = "0.1.0"
+description = "A transparent, skills-aware multi-agent demo built around Claude Code style tools and a live preview UI."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Agent-Astral contributors" }]
+keywords = ["agents", "llm", "anthropic", "claude", "skills"]
+dependencies = []
+
+[project.scripts]
+agent-astral = "agent_astral.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["agent_astral*"]
+
+[tool.setuptools.package-data]
+agent_astral = ["static/*"]
+
+[tool.setuptools]
+include-package-data = true

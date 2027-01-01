@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent-Astral — live agent board</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">✦</span>
+        <div>
+          <h1>Agent-Astral</h1>
+          <p>Transparent multi-agent orchestration for Claude</p>
+        </div>
+      </div>
+      <div class="badges">
+        <span id="modeBadge" class="badge">checking…</span>
+        <span id="modelBadge" class="badge ghost">…</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel config">
+        <div class="panel-head">
+          <h2>Run</h2>
+          <span class="hint">Workspace-sandboxed tools • local demo</span>
+        </div>
+
+        <label for="task">Task</label>
+        <textarea
+          id="task"
+          spellcheck="false"
+         >Size a replicated log index for a 40,000 events/s pipeline and propose a storage layout that keeps 7-day range queries under 250 ms p95.</textarea>
+
+        <div class="row">
+          <label class="model-field" for="model">
+            Model
+            <input id="model" value="claude-sonnet-4-5" autocomplete="off" />
+          </label>
+          <button id="run" class="primary" type="button">Run agents</button>
+          <span id="status" class="status">Idle</span>
+        </div>
+
+        <div class="tools-head">
+          <span>Tools</span>
+          <span class="hint">Read-only by default • no shell access</span>
+        </div>
+        <div id="toolList" class="tool-list"></div>
+      </section>
+
+      <section class="board">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Active agents</h2>
+            <span class="hint" id="agentCount">0/4 done</span>
+          </div>
+          <div id="agentBoard" class="agent-board"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Event stream</h2>
+            <span class="hint">live tool calls and results</span>
+          </div>
+          <div id="events" class="events" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="panel result">
+        <div class="panel-head">
+          <h2>Result</h2>
+          <span class="hint" id="runMeta"></span>
+        </div>
+        <div id="result" class="result-body">
+          <p class="muted">Start a run to see the final answer.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Agent-Astral</span>
+      <span>Claude skills • reproducible demo • no build step</span>
+    </footer>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
